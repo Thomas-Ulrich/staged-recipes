@@ -1,0 +1,68 @@
+schema_version: 1
+
+context:
+  version: "1.2.0"
+  utils_commit: d83d3bc1f8f1c71291af81b1b94623abbeb690ce
+
+package:
+  name: pumgen
+  version: ${{ version }}
+
+source:
+  - url: https://github.com/SeisSol/PUMGen/archive/refs/tags/v${{ version }}.tar.gz
+    sha256: f17f2b28ec7dfbe7e7924fe4ab0ca9ae7736a493a65f6af874b1494571de6a69
+    patches:
+      - use-packaged-tinyxml2.patch
+  - url: https://github.com/TUM-I5/utils/archive/${{ utils_commit }}.tar.gz
+    sha256: a5355cdf80a98bef5b6b27b9e83e0251d7bd980dbc03182aed14eb6c76b1cf51
+    target_directory: submodules/utils
+
+build:
+  number: 0
+  skip: not (linux and x86_64)
+  script:
+    - cmake ${CMAKE_ARGS} -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+    - cmake --build build --parallel "$CPU_COUNT"
+    - cmake --install build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    - ${{ stdlib('c') }}
+    - cmake >=3.20
+    - ninja
+  host:
+    - hdf5 * mpi_mpich_*
+    - mpich
+    - tinyxml2
+  run:
+    - _openmp_mutex * *_gnu
+    - hdf5 * mpi_mpich_*
+
+tests:
+  - script:
+      - pumgen -s msh4 tests/fixtures/tiny-v41.msh tiny.puml.h5
+      - test -s tiny.xdmf
+      - h5diff tests/fixtures/tiny.puml.h5 tiny.puml.h5 /connect
+      - h5diff tests/fixtures/tiny.puml.h5 tiny.puml.h5 /geometry
+    files:
+      source:
+        - tests/fixtures/tiny-v41.msh
+        - tests/fixtures/tiny.puml.h5
+
+about:
+  homepage: https://github.com/SeisSol/PUMGen
+  repository: https://github.com/SeisSol/PUMGen
+  summary: Convert meshes to the PUML format used by SeisSol
+  license: BSD-3-Clause AND CC0-1.0
+  license_file:
+    - COPYING
+    - LICENSES/BSD-3-Clause.txt
+    - src/third_party/LICENSE
+    - submodules/utils/COPYING
+    - submodules/utils/LICENSES/CC0-1.0.txt
+
+extra:
+  recipe-maintainers:
+    - Thomas-Ulrich
